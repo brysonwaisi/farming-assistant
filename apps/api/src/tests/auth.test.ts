@@ -9,7 +9,7 @@ jest.mock('../mailtrap/emails', () => ({
 import request, { Response } from 'supertest';
 import app from '../app';
 import User from '../models/User';
-import { createUser } from './helpers';
+import { createUser, cookieFrom } from './helpers';
 
 const getCookies = (res: Response): string[] => (res.headers['set-cookie'] as string[] | undefined) || [];
 const hasCookie = (res: Response, name: string): boolean => getCookies(res).some((c) => c.startsWith(`${name}=`));
@@ -136,6 +136,50 @@ describe('Auth', () => {
       const res = await request(app).post('/api/auth/verify-email').send({ code: u!.verificationToken });
       expect(res.status).toBe(200);
       expect(res.body.user.isVerified).toBe(true);
+    });
+
+    it('never returns the verification code or other secrets to the client', async () => {
+      const reg = await request(app).post('/api/auth/register').send({
+        username: 'hana', email: 'hana@example.com', password: 'secret1',
+      });
+      expect(reg.status).toBe(201);
+      const check = await request(app).get('/api/auth/check-auth').set('Cookie', cookieFrom(reg));
+      expect(check.status).toBe(200);
+      [reg.body, check.body.user].forEach((body) => {
+        expect(body.username).toBe('hana');
+        expect(body.verificationToken).toBeUndefined();
+        expect(body.verificationTokenExpiresAt).toBeUndefined();
+        expect(body.password).toBeUndefined();
+        expect(body.refreshTokenHash).toBeUndefined();
+      });
+    });
+
+    it('rejects a query-operator object as the verification code', async () => {
+      await request(app).post('/api/auth/register').send({
+        username: 'ivan', email: 'ivan@example.com', password: 'secret1',
+      });
+      const res = await request(app).post('/api/auth/verify-email').send({ code: { $ne: null } });
+      expect(res.status).toBe(400);
+      const u = await User.findOne({ username: 'ivan' });
+      expect(u!.isVerified).toBe(false);
+    });
+
+    it('revokes the refresh token when the password is reset', async () => {
+      const reg = await request(app).post('/api/auth/register').send({
+        username: 'joan', email: 'joan@example.com', password: 'secret1',
+      });
+      const user = await User.findOne({ username: 'joan' });
+      user!.resetPasswordToken = 'resettoken456';
+      user!.resetPasswordExpiresAt = new Date(Date.now() + 60_000);
+      await user!.save();
+
+      const reset = await request(app)
+        .post('/api/auth/reset-password/resettoken456')
+        .send({ password: 'brand-new-1' });
+      expect(reset.status).toBe(200);
+
+      const refresh = await request(app).post('/api/auth/refresh').set('Cookie', cookieFrom(reg));
+      expect(refresh.status).toBe(401);
     });
 
     it('rejects an invalid verification code', async () => {

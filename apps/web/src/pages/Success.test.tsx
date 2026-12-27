@@ -71,6 +71,14 @@ describe("Success page", () => {
     expect(await screen.findByText(/couldn't confirm your payment/i)).toBeInTheDocument();
   });
 
+  it("creates no order when there is no checkout session to verify", async () => {
+    renderWithProviders(<Success />, { route: "/success", preloadedState: checkoutState });
+
+    expect(await screen.findByText(/couldn't confirm your payment/i)).toBeInTheDocument();
+    expect(authed.get).not.toHaveBeenCalled();
+    expect(authed.post).not.toHaveBeenCalled();
+  });
+
   it("shows a generic success without server calls when the cart is empty", () => {
     renderWithProviders(<Success />, { route: "/success?session_id=cs_1" });
 

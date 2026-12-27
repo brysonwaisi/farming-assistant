@@ -1,6 +1,8 @@
 import styled from "styled-components";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../redux/userRedux";
+import { clearCart } from "../redux/cartRedux";
+import { clearWishlist } from "../redux/wishlistRedux";
 import { useNavigate } from "react-router-dom";
 import { pubRequest } from "../reqMethods";
 import Button from "../components/Button";
@@ -33,7 +35,11 @@ const Logout = () => {
     } catch (err) {
       // Ignore network errors; still clear local session below.
     }
+    // Log out first: once there is no current user, clearing the local cart
+    // can't be synced back and empty the account's saved cart.
     dispatch(logout());
+    dispatch(clearCart());
+    dispatch(clearWishlist());
     localStorage.removeItem("persist:root");
     navigate("/login");
   };

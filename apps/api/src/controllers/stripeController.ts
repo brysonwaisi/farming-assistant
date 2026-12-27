@@ -18,7 +18,8 @@ const createCheckoutSession = async (req: Request, res: Response) => {
 };
 
 const getSession = async (req: Request, res: Response) => {
-  const data = await stripeService.retrieveSession(req.params.id!);
+  const { user } = req as AuthedRequest;
+  const data = await stripeService.retrieveSession(req.params.id!, String(user._id));
   return res.status(200).json(data);
 };
 

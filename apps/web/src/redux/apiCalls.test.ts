@@ -39,9 +39,9 @@ const makeStore = () =>
   });
 
 type Store = ReturnType<typeof makeStore>;
-type Thunk = (dispatch: Store["dispatch"]) => Promise<void>;
+type Thunk<R = void> = (dispatch: Store["dispatch"]) => Promise<R>;
 
-const run = (store: Store, thunk: Thunk) => thunk(store.dispatch);
+const run = <R = void>(store: Store, thunk: Thunk<R>) => thunk(store.dispatch);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -96,8 +96,9 @@ describe("signup", () => {
   it("flags an error on failure", async () => {
     pub.post.mockRejectedValue(new Error("taken"));
     const store = makeStore();
-    await run(store, signup({ username: "dupe" }));
+    const result = await run(store, signup({ username: "dupe" }));
     expect(store.getState().user.error).toBe(true);
+    expect(result).toEqual({ ok: false, message: "Could not create your account." });
   });
 });
 
@@ -242,7 +243,7 @@ describe("profile", () => {
       data: { uploadUrl: "https://s3/upload", fileUrl: "https://cdn/avatar.png" },
     });
     authed.put.mockResolvedValue({ data: { image: "https://cdn/avatar.png" } });
-    const fetchMock = vi.fn().mockResolvedValue({});
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
 
     const store = makeStore();
@@ -254,6 +255,22 @@ describe("profile", () => {
     expect(result).toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledWith("https://s3/upload", expect.objectContaining({ method: "PUT" }));
     expect(store.getState().user.currentUser?.image).toBe("https://cdn/avatar.png");
+    vi.unstubAllGlobals();
+  });
+
+  it("uploadAvatar does not save the URL when the storage upload is rejected", async () => {
+    authed.post.mockResolvedValue({
+      data: { uploadUrl: "https://s3/upload", fileUrl: "https://cdn/avatar.png" },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+
+    const store = makeStore();
+    const file = new File(["x"], "a.png", { type: "image/png" });
+
+    const result = await uploadAvatar(store.dispatch, "u1", file);
+
+    expect(result).toEqual({ ok: false, message: "Could not upload image." });
+    expect(authed.put).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

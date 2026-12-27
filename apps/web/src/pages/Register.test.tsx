@@ -7,7 +7,7 @@ import { signup } from "../redux/apiCalls";
 import { renderWithProviders } from "../test/renderWithProviders";
 
 vi.mock("../redux/apiCalls", () => ({
-  signup: vi.fn(() => async () => {}),
+  signup: vi.fn(() => async () => ({ ok: true })),
 }));
 
 const LocationProbe = () => {
@@ -43,5 +43,39 @@ describe("Register page", () => {
     });
     expect((signup as unknown as Mock).mock.calls).toHaveLength(1);
     expect(screen.getByTestId("path").textContent).toBe("/login");
+  });
+
+  it("stays on the form and shows the reason when signup fails", async () => {
+    (signup as unknown as Mock).mockClear();
+    (signup as unknown as Mock).mockImplementationOnce(
+      () => async () => ({ ok: false, message: "Username or email already in use" }),
+    );
+    renderWithProviders(
+      <>
+        <Register />
+        <LocationProbe />
+      </>,
+      { route: "/register" },
+    );
+
+    await userEvent.type(screen.getByPlaceholderText("username"), "bryson");
+    await userEvent.type(screen.getByPlaceholderText("password"), "test-password-1");
+    await userEvent.type(screen.getByPlaceholderText("confirm password"), "test-password-1");
+    await userEvent.click(screen.getByRole("button", { name: /create/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already in use/i);
+    expect(screen.getByTestId("path").textContent).toBe("/register");
+  });
+
+  it("does not submit when the passwords differ", async () => {
+    (signup as unknown as Mock).mockClear();
+    renderWithProviders(<Register />, { route: "/register" });
+
+    await userEvent.type(screen.getByPlaceholderText("password"), "test-password-1");
+    await userEvent.type(screen.getByPlaceholderText("confirm password"), "something-else");
+    await userEvent.click(screen.getByRole("button", { name: /create/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/do not match/i);
+    expect(signup).not.toHaveBeenCalled();
   });
 });

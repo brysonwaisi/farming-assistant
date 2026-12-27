@@ -73,12 +73,13 @@ describe('Stripe checkout', () => {
   });
 
   it('retrieves a session mapped to payment status, total and customer details', async () => {
+    const { agent, user } = await authedAgent();
     mockRetrieve.mockResolvedValue({
+      client_reference_id: String(user._id),
       payment_status: 'paid',
       amount_total: 19900,
       customer_details: { email: 'b@x.com', address: { city: 'Nairobi' } },
     });
-    const { agent } = await authedAgent();
     const res = await agent.get('/api/checkout/session/cs_1');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -87,6 +88,19 @@ describe('Stripe checkout', () => {
       customerEmail: 'b@x.com',
       address: { city: 'Nairobi' },
     });
+  });
+
+  it("does not expose another customer's session (404)", async () => {
+    mockRetrieve.mockResolvedValue({
+      client_reference_id: 'someone-else',
+      payment_status: 'paid',
+      amount_total: 19900,
+      customer_details: { email: 'b@x.com', address: { city: 'Nairobi' } },
+    });
+    const { agent } = await authedAgent();
+    const res = await agent.get('/api/checkout/session/cs_1');
+    expect(res.status).toBe(404);
+    expect(res.body.customerEmail).toBeUndefined();
   });
 
   it('requires authentication to retrieve a session', async () => {

@@ -80,9 +80,11 @@ const StyledLink = styled(Link)`
 const ResetPassword = () => {
   const [newPassword, setNewPassword] = useState<string>("");
   const [confirmNewPassword, setConfirmNewPassword] = useState<string>("");
-  const { isFetching, passwordFlowSuccess } = useSelector(
+  const { isFetching, passwordFlowSuccess, error } = useSelector(
     (state: RootState) => state.user
   );
+  // `error` is shared, persisted state; only trust it after submitting here.
+  const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
   const dispatch = useDispatch<AppDispatch>();
 
   const { token } = useParams<{ token: string }>();
@@ -106,6 +108,7 @@ const ResetPassword = () => {
     if (!token) {
       return;
     }
+    setHasSubmitted(true);
     dispatch(resetpassword({ token, password: newPassword }));
   };
   return (
@@ -139,7 +142,16 @@ const ResetPassword = () => {
             }
             required
           />
-
+          {hasSubmitted && !isFetching && passwordFlowSuccess && (
+            <p role="status" style={{ color: "#2e7d32", margin: "0 0 10px" }}>
+              Password updated. Taking you to sign in...
+            </p>
+          )}
+          {hasSubmitted && !isFetching && error && !passwordFlowSuccess && (
+            <p role="alert" style={{ color: "#d32f2f", margin: "0 0 10px" }}>
+              This reset link is invalid or has expired. Please request a new one.
+            </p>
+          )}
           <Button type="submit" disabled={isFetching}>
             Continue
           </Button>

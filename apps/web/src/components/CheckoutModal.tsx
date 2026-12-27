@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -66,25 +66,29 @@ const CheckoutModal = ({ products, onClose }: CheckoutModalProps) => {
   // if Stripe rejects (e.g. unconfigured account, auth/network failure).
   const [error, setError] = useState<boolean>(false);
 
-  const fetchClientSecret = useCallback(async () => {
-    const res = await userRequest.post<CreateSessionResponse>(
-      "/checkout/create-embedded-session",
-      {
-        products,
-      }
-    );
-    return res.data.clientSecret;
-  }, [products]);
+  // Create the session once and share that single request between our error
+  // handling and Stripe (calling the endpoint from both made two sessions).
+  const clientSecret = useMemo(
+    () =>
+      userRequest
+        .post<CreateSessionResponse>("/checkout/create-embedded-session", {
+          products,
+        })
+        .then((res) => res.data.clientSecret),
+    [products]
+  );
+
+  const fetchClientSecret = useCallback(() => clientSecret, [clientSecret]);
 
   useEffect(() => {
     let active = true;
-    fetchClientSecret().catch(() => {
+    clientSecret.catch(() => {
       if (active) setError(true);
     });
     return () => {
       active = false;
     };
-  }, [fetchClientSecret]);
+  }, [clientSecret]);
 
   return (
     <Overlay onClick={onClose}>

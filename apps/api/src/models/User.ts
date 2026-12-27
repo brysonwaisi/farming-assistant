@@ -18,6 +18,25 @@ export interface IUser extends Document {
   updatedAt: Date;
 }
 
+// Secrets that must never leave the API. Stripped whenever a user document is
+// serialized (res.json, toJSON), so no endpoint can leak them by accident.
+const SENSITIVE_FIELDS = [
+  'password',
+  'resetPasswordToken',
+  'resetPasswordExpiresAt',
+  'verificationToken',
+  'verificationTokenExpiresAt',
+  'refreshTokenHash',
+  'refreshTokenExpiresAt',
+] as const;
+
+const stripSensitive = (_doc: unknown, ret: Record<string, unknown>) => {
+  SENSITIVE_FIELDS.forEach((field) => {
+    delete ret[field];
+  });
+  return ret;
+};
+
 const UserSchema = new Schema<IUser>(
   {
     username: { type: String, required: true, unique: true },
@@ -43,7 +62,7 @@ const UserSchema = new Schema<IUser>(
     refreshTokenHash: { type: String, select: false },
     refreshTokenExpiresAt: { type: Date, select: false },
   },
-  { timestamps: true },
+  { timestamps: true, toJSON: { transform: stripSensitive } },
 );
 
 export default model<IUser>('User', UserSchema);

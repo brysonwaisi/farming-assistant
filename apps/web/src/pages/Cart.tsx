@@ -5,10 +5,9 @@ import Welcome from "../components/Welcome";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 import { mobile } from "../smallScreen";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { updateQuantity, removeProduct, CartProduct } from "../redux/cartRedux";
-import { syncCart } from "../redux/apiCalls";
 import CheckoutModal from "../components/CheckoutModal";
 import { colors } from "../theme";
 import type { RootState, AppDispatch } from "../redux/store";
@@ -212,12 +211,6 @@ const Cart = () => {
   const navigate = useNavigate();
   const [showCheckout, setShowCheckout] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string>("");
-
-  useEffect(() => {
-    if (currentUser?._id) {
-      syncCart(currentUser._id, cart.products);
-    }
-  }, [cart.products, currentUser]);
 
   const handleQuantity = (product: CartProduct, delta: number) => {
     const nextQty = product.quantity + delta;
