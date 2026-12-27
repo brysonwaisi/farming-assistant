@@ -113,9 +113,23 @@ const Register = () => {
     }));
   };
 
+  const [error, setError] = useState<string>("");
+  const [submitting, setSubmitting] = useState<boolean>(false);
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    await dispatch(signup(formData));
+    if (formData.password !== formData.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setError("");
+    setSubmitting(true);
+    const res = await dispatch(signup(formData));
+    setSubmitting(false);
+    if (!res.ok) {
+      setError(res.message || "Could not create your account.");
+      return;
+    }
     navigate("/login");
   };
 
@@ -171,7 +185,12 @@ const Register = () => {
             By creating an account, I consent to the processing of my personal
             data in accordance with the <b>PRIVACY POLICY</b>
           </Agreement>
-          <Button type="submit">CREATE</Button>
+          {error && (
+            <p role="alert" style={{ color: "#d32f2f", width: "100%", margin: "0 0 10px" }}>
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={submitting}>CREATE</Button>
           <StyledLink to="/login">Already have an account? Sign in</StyledLink>
         </Form>
       </Wrapper>

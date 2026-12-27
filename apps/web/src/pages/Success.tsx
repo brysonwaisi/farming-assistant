@@ -34,15 +34,20 @@ const Success = () => {
       if (created.current) return;
       created.current = true;
 
+      // No session id means there is no payment to verify — don't create an
+      // order just because someone opened /success with items in their cart.
+      if (!sessionId) {
+        setStatus("error");
+        return;
+      }
+
       try {
-        if (sessionId) {
-          const session = await userRequest.get<CheckoutSession>(
-            `/checkout/session/${sessionId}`
-          );
-          if (session.data.paymentStatus !== "paid") {
-            setStatus("error");
-            return;
-          }
+        const session = await userRequest.get<CheckoutSession>(
+          `/checkout/session/${sessionId}`
+        );
+        if (session.data.paymentStatus !== "paid") {
+          setStatus("error");
+          return;
         }
 
         const res = await userRequest.post<OrderResponse>("/orders", {

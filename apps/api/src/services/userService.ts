@@ -15,10 +15,19 @@ const update = async (id: string, data: UpdateData): Promise<IUser> => {
   UPDATABLE_FIELDS.forEach((field) => {
     if (data[field] !== undefined) patch[field] = data[field];
   });
-  if (patch.password) {
-    patch.password = await bcrypt.hash(String(patch.password), 10);
+  if (patch.password !== undefined) {
+    // An empty or short password must be rejected, not stored: `$set` would
+    // otherwise write it unhashed and lock the account.
+    if (typeof patch.password !== 'string' || patch.password.length < 6) {
+      throw new ApiError(400, 'Password must be at least 6 characters');
+    }
+    patch.password = await bcrypt.hash(patch.password, 10);
   }
-  const user = await User.findByIdAndUpdate(id, { $set: patch }, { new: true }).select('-password');
+  const user = await User.findByIdAndUpdate(
+    id,
+    { $set: patch },
+    { new: true, runValidators: true },
+  ).select('-password');
   if (!user) throw new ApiError(404, 'User not found');
   return user;
 };
@@ -39,8 +48,10 @@ const list = (recentOnly: boolean) => (recentOnly
   : User.find().select('-password'));
 
 const stats = () => {
+  // Trailing 12 calendar months, starting on the 1st, so the window never
+  // contains the same month of two different years (they'd share a bucket).
   const now = new Date();
-  const lastYear = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+  const lastYear = new Date(now.getFullYear() - 1, now.getMonth() + 1, 1);
   return User.aggregate([
     { $match: { createdAt: { $gte: lastYear } } },
     { $project: { month: { $month: '$createdAt' } } },

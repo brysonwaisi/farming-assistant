@@ -12,13 +12,9 @@ import {
   sendResetSuccessEmail,
 } from '../mailtrap/emails';
 
-const sanitize = (userDoc: IUser): Record<string, unknown> => {
-  const obj = (userDoc.toObject ? userDoc.toObject() : userDoc) as Record<string, unknown>;
-  delete obj.password;
-  delete obj.refreshTokenHash;
-  delete obj.refreshTokenExpiresAt;
-  return obj;
-};
+// The schema's toJSON transform strips every secret (password, verification /
+// reset / refresh tokens), so responses can't leak them.
+const sanitize = (userDoc: IUser): Record<string, unknown> => userDoc.toJSON() as Record<string, unknown>;
 
 const issueRefreshToken = async (user: IUser): Promise<string> => {
   const { raw, hash, expiresAt } = createRefreshToken();
@@ -42,7 +38,7 @@ interface AuthResult {
 }
 
 const register = async ({ username, email, password }: RegisterInput): Promise<AuthResult> => {
-  const verificationToken = Math.floor(100000 + Math.random() * 900000).toString();
+  const verificationToken = crypto.randomInt(100000, 1000000).toString();
   let user: IUser;
   try {
     user = await new User({
@@ -159,6 +155,9 @@ const resetPassword = async (token: string, password: string): Promise<void> => 
   user.password = await bcrypt.hash(password, 10);
   user.resetPasswordToken = undefined;
   user.resetPasswordExpiresAt = undefined;
+  // A reset must end existing sessions: revoke the outstanding refresh token.
+  user.refreshTokenHash = undefined;
+  user.refreshTokenExpiresAt = undefined;
   await user.save();
 
   try {

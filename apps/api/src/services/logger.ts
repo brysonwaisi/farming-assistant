@@ -84,8 +84,14 @@ const custom = logger as unknown as {
   debug: (message: unknown, metadata?: Record<string, unknown>) => void;
 };
 
+// JSON.stringify(new Error('x')) is '{}', so unwrap errors or the log line
+// loses the message and stack.
+const describe = (value: unknown): unknown => (value instanceof Error
+  ? { name: value.name, message: value.message, stack: value.stack }
+  : value);
+
 custom.error = (message, trace = '', context = '') => {
-  logger.log('error', message as string, { trace, context });
+  logger.log('error', message as string, { trace: describe(trace), context: describe(context) });
 };
 
 custom.warn = (message, metadata = {}) => {

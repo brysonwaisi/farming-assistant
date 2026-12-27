@@ -178,11 +178,15 @@ export const uploadAvatar = async (
     const { data } = await userRequest.post<AvatarUploadUrl>("/users/avatar-upload-url", {
       contentType: file.type,
     });
-    await fetch(data.uploadUrl, {
+    const upload = await fetch(data.uploadUrl, {
       method: "PUT",
       headers: { "Content-Type": file.type },
       body: file,
     });
+    // fetch resolves on HTTP errors too; don't save a URL nothing was stored at.
+    if (!upload.ok) {
+      return { ok: false, message: "Could not upload image." };
+    }
     return updateProfile(dispatch, userId, { image: data.fileUrl });
   } catch (err) {
     const axiosErr = err as AxiosError<ApiErrorData>;
@@ -210,15 +214,23 @@ export const checkAuth = async (dispatch: AppDispatch): Promise<void> => {
   }
 };
 
-export const signup = (user: unknown) => async (dispatch: AppDispatch) => {
-  dispatch(signupStart());
-  try {
-    const res = await pubRequest.post<User>("/auth/register", user);
-    dispatch(signupSuccess(res.data));
-  } catch (err) {
-    dispatch(signupFailure());
-  }
-};
+export const signup =
+  (user: unknown) =>
+  async (dispatch: AppDispatch): Promise<MutationResult> => {
+    dispatch(signupStart());
+    try {
+      const res = await pubRequest.post<User>("/auth/register", user);
+      dispatch(signupSuccess(res.data));
+      return { ok: true };
+    } catch (err) {
+      dispatch(signupFailure());
+      const axiosErr = err as AxiosError<ApiErrorData>;
+      return {
+        ok: false,
+        message: axiosErr.response?.data?.message || "Could not create your account.",
+      };
+    }
+  };
 export const forgotpassword = (user: unknown) => async (dispatch: AppDispatch) => {
   dispatch(forgotpasswordStart());
   try {

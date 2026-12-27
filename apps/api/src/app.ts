@@ -17,6 +17,13 @@ import openapiSpec from './docs/openapi';
 
 const app = express();
 
+// In production the API sits behind ingress-nginx. Trust that one hop so
+// req.ip is the real client: without it every request appears to come from
+// the proxy and all users share a single rate-limit bucket.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+}
+
 const clientUrl = process.env.CLIENT_URL;
 if (!clientUrl && process.env.NODE_ENV === 'production') {
   throw new Error('CLIENT_URL must be set in production');
@@ -94,7 +101,11 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
     return res.status(409).json({ message: 'Duplicate key', keyValue: e.keyValue });
   }
   logger.error('Unhandled error', err);
-  return res.status(e.status || 500).json({ message: e.message || 'Internal Server Error' });
+  // Client errors raised by middleware (e.g. malformed JSON) carry a safe
+  // message; anything 5xx is internal detail and stays in the logs.
+  const status = e.status || 500;
+  const message = status < 500 && e.message ? e.message : 'Internal Server Error';
+  return res.status(status).json({ message });
 });
 
 export default app;

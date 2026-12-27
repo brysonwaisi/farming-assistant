@@ -21,6 +21,8 @@ const LocationProbe = () => {
 
 const loggedIn = {
   user: { currentUser: { _id: "u1", username: "b" }, isLoggedIn: true },
+  cart: { products: [{ _id: "p1", price: 100, quantity: 1, type: "" }], quantity: 1, total: 100 },
+  wishlist: { products: [{ _id: "p2" }] },
 } as unknown as PreloadedState;
 
 beforeEach(() => {
@@ -45,6 +47,8 @@ describe("Logout page", () => {
     expect(post).toHaveBeenCalledWith("/auth/logout");
     expect(store.getState().user.isLoggedIn).toBe(false);
     expect(store.getState().user.currentUser).toBeNull();
+    expect(store.getState().cart.products).toHaveLength(0);
+    expect(store.getState().wishlist.products).toHaveLength(0);
     expect(localStorage.getItem("persist:root")).toBeNull();
     expect(screen.getByTestId("path").textContent).toBe("/login");
   });

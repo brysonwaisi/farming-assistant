@@ -4,7 +4,14 @@ import logger from '../services/logger';
 import 'dotenv/config';
 
 const connectDB = async (): Promise<void> => {
-  let db: Connection | undefined;
+  // Attach before connecting so runtime drops and errors are actually logged.
+  const db: Connection = mongoose.connection;
+  db.on('disconnected', () => {
+    logger.warn('MongoDB disconnected');
+  });
+  db.on('error', (err: unknown) => {
+    logger.error(`MongoDB connection error: ${err}`);
+  });
   try {
     const uri = process.env.MONGODB_URI
       || process.env.MONGO_URI
@@ -19,25 +26,11 @@ const connectDB = async (): Promise<void> => {
     logger.info(
       `MongoDB Connected: ${conn.connection.host}`.cyan.underline.bold,
     );
-
-    db = mongoose.connection;
-
-    db.once('open', () => {
-      logger.info('MongoDB connected successfully');
-    });
-    db.on('disconnected', () => {
-      logger.warn('MongoDB disconnected');
-    });
   } catch (error: unknown) {
     logger.error(
       'Error connecting to MongoDB: ',
       error instanceof Error ? error.message : String(error),
     );
-    if (db) {
-      db.on('error', (err: unknown) => {
-        logger.error(`MongoDB connection error: ${err}`);
-      });
-    }
     process.exit(1); // 1 indicates failure,  0 status code is success
   }
 };

@@ -3,6 +3,7 @@ import cartReducer from "./cartRedux";
 import userReducer from "./userRedux";
 import subscriptionRedux from "./subscriptionRedux";
 import wishlistReducer from "./wishlistRedux";
+import { cartSyncMiddleware } from "./cartSync";
 import {
   persistStore,
   persistReducer,
@@ -37,7 +38,7 @@ export const store = configureStore({
       serializableCheck: {
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
-    }),
+    }).prepend(cartSyncMiddleware),
 });
 
 export const persistor = persistStore(store);

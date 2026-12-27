@@ -154,12 +154,12 @@ const ForgotPassword = () => {
           />
           {hasSubmitted && error && (
             <Message type="error">
-              This email address is not registered. Please check and try again.
+              We couldn&apos;t send the reset link. Please try again in a moment.
             </Message>
           )}
           {hasSubmitted && !error && !isFetching && (
             <Message type="success">
-              Password reset link has been sent to your email address.
+              If that email is registered, a password reset link is on its way.
             </Message>
           )}
           <Button type="submit" disabled={isFetching}>

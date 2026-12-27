@@ -40,6 +40,22 @@ describe('User self-management', () => {
   });
 });
 
+describe('User update validation', () => {
+  it('rejects an empty password instead of storing it', async () => {
+    const { agent, user } = await authedAgent();
+    const res = await agent.put(`/api/users/${user._id}`).send({ password: '' });
+    expect(res.status).toBe(400);
+    const stored = await User.findById(user._id);
+    expect(stored!.password).toBe(user.password);
+  });
+
+  it('rejects an empty username', async () => {
+    const { agent, user } = await authedAgent();
+    const res = await agent.put(`/api/users/${user._id}`).send({ username: '' });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('User stats', () => {
   it('returns monthly registration buckets for an admin', async () => {
     const { agent } = await authedAgent({ username: 'admin', email: 'a@x.com', isAdmin: true });

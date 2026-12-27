@@ -87,9 +87,14 @@ const createHostedSession = (userId: string, products: CartProduct[]) =>
     return { id: session.id, url: session.url };
   });
 
-const retrieveSession = (id: string) =>
+const retrieveSession = (id: string, userId: string) =>
   wrapStripe(async () => {
     const session = await stripe().checkout.sessions.retrieve(id);
+    // Sessions are created with client_reference_id = the buyer's user id;
+    // don't hand another customer's email and address to whoever has the id.
+    if (session.client_reference_id !== userId) {
+      throw new ApiError(404, 'Checkout session not found');
+    }
     return {
       paymentStatus: session.payment_status,
       amountTotal: session.amount_total,
